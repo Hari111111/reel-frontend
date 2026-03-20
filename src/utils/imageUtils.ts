@@ -1,23 +1,14 @@
-const API_URL = process.env.EXPO_PUBLIC_API_URL || "http://localhost:5001/api";
+import { API_URL } from "../config/api";
 
-export const getAvatarUrl = (user: any, userId?: string): string => {
-  // If user has a cloudinary URL, use it
-  if (user?.avatarUrl && !user?.avatarUrl.startsWith('/api/')) {
+export const getAvatarUrl = (user: any): string => {
+  if (user?.avatarUrl && !user?.avatarUrl.startsWith("/api/")) {
     return user.avatarUrl;
   }
-  
-  // If user has a local avatar URL, use it with full API URL
-  if (user?.avatarUrl && user?.avatarUrl.startsWith('/api/')) {
+
+  if (user?.avatarUrl && user?.avatarUrl.startsWith("/api/")) {
     return `${API_URL}${user.avatarUrl}`;
   }
-  
-  // If we have a userId, construct the local avatar URL
-  if (userId || user?.id) {
-    const id = userId || user.id;
-    return `${API_URL}/users/${id}/avatar`;
-  }
-  
-  // Fallback placeholder
+
   return "https://via.placeholder.com/100";
 };
 

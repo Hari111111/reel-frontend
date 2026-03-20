@@ -179,7 +179,7 @@ export default function ProfileEditScreen() {
           <View style={styles.avatarContainer}>
             <View style={styles.avatarWrapper}>
               <Image 
-                source={{ uri: getAvatarUrl(formData.avatarUrl ? { ...user, avatarUrl: formData.avatarUrl } : user, user?.id) }} 
+                source={{ uri: getAvatarUrl(formData.avatarUrl ? { ...user, avatarUrl: formData.avatarUrl } : user) }} 
                 style={styles.avatar} 
               />
               <View style={styles.avatarOverlay} />

@@ -1,6 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-
-const API_URL = process.env.EXPO_PUBLIC_API_URL || "http://localhost:5001/api";
+import { API_URL } from "../config/api";
 
 type RequestOptions = RequestInit & {
   auth?: boolean;

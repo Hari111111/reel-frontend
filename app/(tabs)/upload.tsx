@@ -4,9 +4,17 @@ import { VideoView, useVideoPlayer } from "expo-video";
 import { useEffect, useState } from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { apiRequest } from "../../src/api/client";
+import { API_URL } from "../../src/config/api";
 import { useAuth } from "../../src/context/AuthContext";
 import { Video as ReelVideo } from "../../src/types";
 import { saveLocalReel } from "../../src/utils/localReels";
+
+type SelectedVideo = {
+  uri: string;
+  name: string;
+  type: string;
+  file?: File;
+};
 
 function PreviewPlayer({ videoUrl }: { videoUrl: string }) {
   const player = useVideoPlayer(videoUrl, (currentPlayer) => {
@@ -17,17 +25,55 @@ function PreviewPlayer({ videoUrl }: { videoUrl: string }) {
 }
 
 export default function UploadScreen() {
-  const { user } = useAuth();
-  const params = useLocalSearchParams<{ videoUri?: string }>();
+  const { token, user, loading } = useAuth();
+  const params = useLocalSearchParams<{ videoUri?: string; videoName?: string; videoType?: string }>();
   const [caption, setCaption] = useState("");
   const [videoUrl, setVideoUrl] = useState("");
+  const [selectedVideo, setSelectedVideo] = useState<SelectedVideo | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  const buildVideoFormData = () => {
+    const formData = new FormData();
+    const fileName = selectedVideo?.name || videoUrl.split("/").pop() || `reel-${Date.now()}.mp4`;
+    const mimeType =
+      selectedVideo?.type || (fileName.toLowerCase().endsWith(".mov") ? "video/quicktime" : "video/mp4");
+    const uri = selectedVideo?.uri || videoUrl;
+
+    if (selectedVideo?.file) {
+      formData.append("video", selectedVideo.file, fileName);
+      return formData;
+    }
+
+    formData.append(
+      "video",
+      {
+        uri,
+        type: mimeType,
+        name: fileName
+      } as any
+    );
+
+    return formData;
+  };
 
   useEffect(() => {
     if (params.videoUri && typeof params.videoUri === "string") {
       setVideoUrl(params.videoUri);
+      setSelectedVideo({
+        uri: params.videoUri,
+        name:
+          typeof params.videoName === "string"
+            ? params.videoName
+            : params.videoUri.split("/").pop() || `reel-${Date.now()}.mp4`,
+        type:
+          typeof params.videoType === "string"
+            ? params.videoType
+            : params.videoUri.toLowerCase().endsWith(".mov")
+              ? "video/quicktime"
+              : "video/mp4"
+      });
     }
-  }, [params.videoUri]);
+  }, [params.videoName, params.videoType, params.videoUri]);
 
   const selectFromGallery = async () => {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -44,7 +90,14 @@ export default function UploadScreen() {
     });
 
     if (!result.canceled) {
-      setVideoUrl(result.assets[0].uri);
+      const asset = result.assets[0];
+      setVideoUrl(asset.uri);
+      setSelectedVideo({
+        uri: asset.uri,
+        name: asset.fileName || asset.uri.split("/").pop() || `reel-${Date.now()}.mp4`,
+        type: asset.mimeType || "video/mp4",
+        file: asset.file
+      });
     }
   };
 
@@ -53,59 +106,72 @@ export default function UploadScreen() {
   };
 
   const publishReel = async () => {
-    if (!videoUrl || !user || submitting) {
+    if (submitting || loading) {
+      return;
+    }
+
+    if (!token) {
+      Alert.alert("Login required", "Please log in before uploading a reel.", [
+        { text: "Cancel", style: "cancel" },
+        { text: "Login", onPress: () => router.push("/(auth)/login") }
+      ]);
+      return;
+    }
+
+    if (!videoUrl) {
       Alert.alert("Missing video", "Pick or record a reel first.");
       return;
     }
 
     setSubmitting(true);
-    const reelPayload = {
-      caption: caption.trim() || "My new reel",
-      videoUrl,
-      thumbnailUrl: "",
-      duration: 15,
-      tags: [] as string[]
-    };
 
     try {
-      let savedVideo: ReelVideo | null = null;
-      let dbSaved = false;
+      const uploadRequest = await fetch(`${API_URL}/upload/video`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`
+        },
+        body: buildVideoFormData()
+      });
 
-      try {
-        const response = await apiRequest<{ video: ReelVideo }>("/videos", {
-          method: "POST",
-          auth: true,
-          body: JSON.stringify(reelPayload)
-        });
-        savedVideo = response.video;
-        dbSaved = true;
-      } catch {
-        savedVideo = null;
+      const uploadPayload = await uploadRequest
+        .json()
+        .catch(() => ({ message: "Unable to upload video" }));
+
+      if (!uploadRequest.ok) {
+        throw new Error(uploadPayload.message || "Unable to upload video");
       }
 
-      const localVideo: ReelVideo = savedVideo || {
-        _id: `local-${Date.now()}`,
-        caption: reelPayload.caption,
-        videoUrl,
-        thumbnailUrl: "",
-        duration: reelPayload.duration,
-        likesCount: 0,
-        commentsCount: 0,
-        sharesCount: 0,
-        viewsCount: 0,
-        user,
-        createdAt: new Date().toISOString()
+      const uploadResponse = uploadPayload as {
+        videoUrl: string;
+        videoPublicId: string;
+        thumbnailUrl: string;
+        thumbnailPublicId: string;
+        duration: number;
       };
 
-      await saveLocalReel(localVideo);
+      const response = await apiRequest<{ video: ReelVideo }>("/videos", {
+        method: "POST",
+        auth: true,
+        body: JSON.stringify({
+          caption: caption.trim() || "My new reel",
+          videoUrl: uploadResponse.videoUrl,
+          videoPublicId: uploadResponse.videoPublicId,
+          thumbnailUrl: uploadResponse.thumbnailUrl,
+          thumbnailPublicId: uploadResponse.thumbnailPublicId,
+          duration: uploadResponse.duration,
+          tags: [] as string[]
+        })
+      });
+
+      await saveLocalReel(response.video);
 
       setCaption("");
       setVideoUrl("");
+      setSelectedVideo(null);
       Alert.alert(
-        dbSaved ? "Saved locally and in DB" : "Saved locally",
-        dbSaved
-          ? "Your reel was stored on this device and a video record was created in the backend."
-          : "Your reel was stored on this device, but the backend record could not be created.",
+        "Reel published",
+        "Your video was uploaded to Cloudinary and saved to the backend.",
         [
           {
             text: "Open feed",
@@ -113,6 +179,8 @@ export default function UploadScreen() {
           }
         ]
       );
+    } catch (error) {
+      Alert.alert("Upload failed", (error as Error).message);
     } finally {
       setSubmitting(false);
     }
@@ -121,7 +189,7 @@ export default function UploadScreen() {
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <Text style={styles.title}>Create your reel</Text>
-      <Text style={styles.subtitle}>Record with camera or choose a video from your gallery. Publishing now saves to local device storage and also tries to create the backend reel record.</Text>
+      <Text style={styles.subtitle}>Record with camera or choose a video from your gallery. Publishing uploads the reel to Cloudinary and then creates the backend reel record.</Text>
 
       <View style={styles.actionsRow}>
         <Pressable style={styles.selector} onPress={openCameraRecorder}>
@@ -154,11 +222,17 @@ export default function UploadScreen() {
         multiline
       />
 
-      <Pressable style={styles.button} onPress={publishReel}>
-        <Text style={styles.buttonText}>{submitting ? "Saving..." : "Save Reel Locally + DB"}</Text>
+      <Pressable
+        style={[styles.button, (submitting || loading) && styles.buttonDisabled]}
+        onPress={publishReel}
+        disabled={submitting || loading}
+      >
+        <Text style={styles.buttonText}>
+          {loading ? "Preparing..." : submitting ? "Uploading..." : "Upload Reel"}
+        </Text>
       </Pressable>
 
-      <Text style={styles.helper}>Current prototype behavior: the video file remains local on the device, while the backend stores the reel metadata too. For cross-device playback later, swap this to Cloudinary or S3 upload.</Text>
+      <Text style={styles.helper}>Uploaded reels now use Cloudinary-hosted URLs so they can be viewed across devices instead of only from the local phone path.</Text>
     </ScrollView>
   );
 }
@@ -241,6 +315,9 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     alignItems: "center",
     marginTop: 18
+  },
+  buttonDisabled: {
+    opacity: 0.6
   },
   buttonText: {
     color: "#fff",

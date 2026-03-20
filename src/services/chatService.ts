@@ -1,5 +1,6 @@
 import { useAuth } from '../context/AuthContext';
 import { useSocket } from '../hooks/useSocket';
+import { API_URL } from '../config/api';
 
 export interface ChatMessage {
   id: string;
@@ -66,7 +67,7 @@ export const useChatService = () => {
     }
 
     // Save to backend in background (don't wait for it)
-    fetch(`${process.env.EXPO_PUBLIC_API_URL || 'http://localhost:5000/api'}/chat/messages`, {
+    fetch(`${API_URL}/chat/messages`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -91,7 +92,7 @@ export const useChatService = () => {
 
     try {
       const response = await fetch(
-        `${process.env.EXPO_PUBLIC_API_URL || 'http://localhost:5000/api'}/chat/history/${userId}?page=${page}&limit=${limit}`,
+        `${API_URL}/chat/history/${userId}?page=${page}&limit=${limit}`,
         {
           headers: {
             'Authorization': `Bearer ${token}`,
@@ -121,7 +122,7 @@ export const useChatService = () => {
     
     try {
       // Call the real users search endpoint
-      const response = await fetch(`${process.env.EXPO_PUBLIC_API_URL || 'http://localhost:5000/api'}/users/search`, {
+      const response = await fetch(`${API_URL}/users/search`, {
         headers: {
           'Authorization': `Bearer ${token}`,
           'Cache-Control': 'no-cache',
@@ -176,7 +177,7 @@ export const useChatService = () => {
     }
 
     try {
-      const response = await fetch(`${process.env.EXPO_PUBLIC_API_URL || 'http://localhost:5000/api'}/chat/rooms`, {
+      const response = await fetch(`${API_URL}/chat/rooms`, {
         headers: {
           'Authorization': `Bearer ${token}`,
         },
@@ -207,7 +208,7 @@ export const useChatService = () => {
     });
 
     // Also try to update backend in background
-    fetch(`${process.env.EXPO_PUBLIC_API_URL || 'http://localhost:5000/api'}/chat/mark-read`, {
+    fetch(`${API_URL}/chat/mark-read`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -225,7 +226,7 @@ export const useChatService = () => {
     }
 
     try {
-      const response = await fetch(`${process.env.EXPO_PUBLIC_API_URL || 'http://localhost:5000/api'}/chat/messages/${messageId}`, {
+      const response = await fetch(`${API_URL}/chat/messages/${messageId}`, {
         method: 'DELETE',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -249,7 +250,7 @@ export const useChatService = () => {
     }
 
     try {
-      const response = await fetch(`${process.env.EXPO_PUBLIC_API_URL || 'http://localhost:5000/api'}/chat/block`, {
+      const response = await fetch(`${API_URL}/chat/block`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -275,7 +276,7 @@ export const useChatService = () => {
     }
 
     try {
-      const response = await fetch(`${process.env.EXPO_PUBLIC_API_URL || 'http://localhost:5000/api'}/chat/unblock`, {
+      const response = await fetch(`${API_URL}/chat/unblock`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

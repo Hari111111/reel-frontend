@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { io, Socket } from 'socket.io-client';
 import { useAuth } from '../context/AuthContext';
 import { ChatMessage } from '../services/chatService';
+import { API_URL } from '../config/api';
 
 interface ChatUser {
   id: string;
@@ -36,7 +37,7 @@ export const useSocket = () => {
 
   useEffect(() => {
     // Initialize socket connection
-    const serverUrl = process.env.EXPO_PUBLIC_API_URL?.replace('/api', '') || 'http://localhost:5000';
+    const serverUrl = API_URL.replace('/api', '');
     const newSocket = io(serverUrl, {
       autoConnect: true,
       reconnection: true,
