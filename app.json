@@ -1,0 +1,28 @@
+{
+  "expo": {
+    "name": "Reel Video",
+    "slug": "reel-video",
+    "scheme": "reelvideo",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "plugins": [
+      "expo-router",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow Reel Video to access your camera to record reels.",
+          "microphonePermission": "Allow Reel Video to access your microphone while recording reels."
+        }
+      ],
+      "expo-video"
+    ],
+    "android": {
+      "permissions": [
+        "RECORD_AUDIO"
+      ]
+    },
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
